@@ -8,7 +8,7 @@ const bundle = buildSync({
 }).outputFiles[0].text;
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-const { modeOf, climateOf, MODES, fromConventional, EntitySource, LocalSource, DemoSource, findOven, BoraOneSource, sceneOf, glowOf } = await import(
+const { modeOf, climateOf, MODES, fromConventional, EntitySource, LocalSource, DemoSource, findOven, BoraOneSource, sceneOf, glowOf, videoOf } = await import(
   "data:text/javascript;base64," + Buffer.from(bundle).toString("base64")
 );
 
@@ -211,4 +211,15 @@ test("each programme has its scene, and an oven at rest has none", () => {
   );
   for (const phase of ["off", "idle", "waiting", "done", "door_open", "unavailable"]) assert.equal(scene(phase, 40), undefined);
   assert.deepEqual([undefined, 20, 135, 230, 300].map(glowOf), [0, 0, 0.5, 1, 1]);
+});
+
+test("the user's videos go by climate, then by phase, and are optional", () => {
+  const videos = { cleaning: "clean", steam: "steam", cooking: "cook", preheating: "heat", paused: "pause" };
+  const video = (phase, targetHumidity) => videoOf({ phase, targetHumidity }, videos);
+  assert.deepEqual(
+    [video("cleaning"), video("cooking", 40), video("cooking", -60), video("cooking"), video("preheating", 40), video("paused", 40), video("paused"), video("idle", 40)],
+    ["clean", "steam", "cook", "cook", "heat", "steam", "pause", undefined],
+  );
+  assert.equal(videoOf({ phase: "cleaning" }, undefined), undefined);
+  assert.equal(videoOf({ phase: "cooking" }, { hot_air: "air" }), "air");
 });

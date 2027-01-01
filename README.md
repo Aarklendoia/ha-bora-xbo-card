@@ -80,8 +80,26 @@ Entities for `start` and `open_door` act on a real oven: check what yours do bef
 | `local`          | `false`     | Settings and countdown only, even with an oven in Home Assistant |
 | `entities`       |             | Takes precedence over the BORA One integration; see below                                              |
 | `phases`         |             | Maps the states of `entities.phase` to the card's phases |
+| `videos`         |             | Your own videos in place of the drawing; see below     |
 | `show_presets`   | `true`      | Show the manual's reference settings                   |
 | `show_converter` | `true`      | Show the conversion from a conventional oven           |
+
+### Your own videos
+
+The card comes with its drawing only. If you have videos you may use, put them in Home Assistant's `www` folder and name them by what the oven is doing:
+
+```yaml
+type: custom:bora-xbo-card
+videos:
+  cleaning: /local/bora/cleaning.mp4
+  steam: /local/bora/steam.mp4
+```
+
+A cooking goes by its climate (`hot_air`, `steam` or `grill`), or `cooking` for all three. The other names are the phases listed under `phase` below. Videos play without sound, in a loop. The drawing stays wherever a video is not given, does not load, or the system asks for reduced motion.
+
+Files under `/local/` can be read without signing in by anyone who can reach your Home Assistant and knows their address.
+
+### Entities
 
 | Entity                                | Expected                                                        |
 | ------------------------------------- | --------------------------------------------------------------- |

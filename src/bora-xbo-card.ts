@@ -4,6 +4,7 @@ import { mdiLightbulbOnOutline, mdiLightbulbOutline, mdiMinus, mdiPlus } from "@
 import { MODES, PRESETS, clamp, climateOf, fromConventional, modeOf, type Mode, type Preset } from "./climate";
 import { BoraOneSource, findOven, type BoraOneEntities } from "./bora-one-source";
 import { cavity } from "./cavity";
+import { videoOf } from "./scene";
 import { EntitySource } from "./entity-source";
 import { DemoSource, LocalSource } from "./local-source";
 import { localizer, type LocalizeKey, type Localizer } from "./localize";
@@ -31,6 +32,8 @@ export class BoraXboCard extends LitElement {
   @state() private _failed = false;
   @state() private _conventional = 180;
   @state() private _askStop = false;
+  /** Videos that did not load: the drawing takes their place. */
+  @state() private _broken: string[] = [];
   private _own: LocalSource = new LocalSource();
   private _boraOne?: BoraOneEntities;
   private _timer?: number;
@@ -48,6 +51,8 @@ export class BoraXboCard extends LitElement {
   setConfig(config: BoraXboCardConfig): void {
     if (!config) throw new Error("Invalid configuration");
     if (config.entities && typeof config.entities !== "object") throw new Error("entities must be a mapping");
+    if (config.videos && (typeof config.videos !== "object" || Array.isArray(config.videos))) throw new Error("videos must be a mapping");
+    this._broken = [];
     if (Boolean(config.demo) !== this._own instanceof DemoSource)
       this._own = config.demo ? new DemoSource() : new LocalSource();
     this._config = config;
@@ -88,6 +93,21 @@ export class BoraXboCard extends LitElement {
     // A question about a cooking that has ended must not wait for the next one.
     if (this._askStop && this.hass && this._config && ["idle", "done", "off", "shutdown", "released", "unavailable"].includes(this._source.read(Date.now()).phase))
       this._askStop = false;
+  }
+
+  protected updated(): void {
+    const video = this.renderRoot.querySelector("video");
+    if (!video) return;
+    // A browser pauses a video that was moved on the page: it is set going again here.
+    if (this._oven(this._source).phase === "paused") video.pause();
+    else if (video.paused) video.play().catch(() => undefined);
+  }
+
+  private _renderOven(oven: Oven): TemplateResult {
+    const src = videoOf(oven, this._config!.videos);
+    if (!src || this._broken.includes(src) || matchMedia("(prefers-reduced-motion: reduce)").matches) return cavity(oven);
+    return html`<video class="film" src=${src} .muted=${true} loop playsinline aria-hidden="true"
+      @error=${() => (this._broken = [...this._broken, src])}></video>`;
   }
 
   private get _kind(): "demo" | "local" | "entities" | "bora_one" {
@@ -273,7 +293,7 @@ export class BoraXboCard extends LitElement {
           ? html`<div style="width:${clamp(progress * 100, { min: 0, max: 100 })}%"></div>`
           : nothing}
       </div>
-      ${cavity(oven)}
+      ${this._renderOven(oven)}
     </div>`;
   }
 

@@ -38,6 +38,7 @@ export const styles = css`
   .progress div { height: 100%; background: var(--xbo-ink); transition: width 1s linear; }
 
   .cavity { display: block; width: 100%; height: auto; max-height: 320px; }
+  .film { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
   .cavity svg { overflow: hidden; }
   .sheen { fill: #fff; opacity: 0.025; }
   .window { fill: none; stroke: #34393d; stroke-width: 2; }

@@ -30,6 +30,9 @@ export type Phase = (typeof PHASES)[number];
 /** Phases in which a cooking is under way. */
 export const RUNNING: Phase[] = ["preheating", "cooldown", "cooking"];
 
+/** What a cooking is made of, as the videos are named. */
+export type Climate = "hot_air" | "steam" | "grill";
+
 export const ENTITY_KEYS = [
   "phase", "program", "temperature", "target_temperature", "humidity", "target_humidity",
   "duration", "remaining", "core_temperature", "target_core_temperature", "door", "light",
@@ -49,6 +52,8 @@ export interface BoraXboCardConfig {
   entities?: Partial<Record<EntityKey, string>>;
   /** Maps the states of the phase entity to the card's phases. */
   phases?: Record<string, Phase>;
+  /** The user's own videos, by climate or by phase, in place of the drawing. */
+  videos?: Partial<Record<Phase | Climate, string>>;
   show_presets?: boolean;
   show_converter?: boolean;
 }
