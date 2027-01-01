@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Aarklendoia/ha-bora-xbo-card/compare/v0.2.0...v0.3.0) (2027-01-01)
+
+
+### Features
+
+* estimate the end of a cleaning, and say when it is finished ([#6](https://github.com/Aarklendoia/ha-bora-xbo-card/issues/6)) ([a12ef0b](https://github.com/Aarklendoia/ha-bora-xbo-card/commit/a12ef0b073f4c6eaa505015a2f46a1dad90330b9))
+
 ## [0.2.0](https://github.com/Aarklendoia/ha-bora-xbo-card/compare/v0.1.1...v0.2.0) (2027-01-01)
 
 
