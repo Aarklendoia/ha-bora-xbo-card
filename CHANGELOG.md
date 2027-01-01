@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/Aarklendoia/ha-bora-xbo-card/compare/v0.1.1...v0.2.0) (2027-01-01)
+
+
+### Features
+
+* a realistic X BO, and the user's own videos ([#4](https://github.com/Aarklendoia/ha-bora-xbo-card/issues/4)) ([6f84c1a](https://github.com/Aarklendoia/ha-bora-xbo-card/commit/6f84c1aa16e5ba34b078d3d02b3c6cb9fdfe9c10))
+
 ## [0.1.1](https://github.com/Aarklendoia/ha-bora-xbo-card/compare/v0.1.0...v0.1.1) (2027-01-01)
 
 
