@@ -1,4 +1,4 @@
-// The card in its ways of working. #dark, #en, #local, #demo, #connected, #automatic, #manual, #cleaning, #door, #off for one alone.
+// The card in its ways of working. #dark, #en, #local, #demo, #connected, #automatic, #manual, #cleaning, #door, #film, #missing, #off for one alone.
 import "../dist/bora-xbo-card.js";
 customElements.define("ha-card", class extends HTMLElement {
   connectedCallback() {
@@ -78,6 +78,8 @@ const configs = {
   automatic: { device: "automatic" },
   manual: { device: "manual" },
   cleaning: { device: "cleaning" },
+  film: { device: "cleaning", videos: { cleaning: "./film.webm" } },
+  missing: { device: "cleaning", videos: { cleaning: "./missing.webm" } },
   door: { device: "door" },
   off: { device: "off" },
 };
