@@ -203,8 +203,9 @@ export class BoraXboCard extends LitElement {
   }
 
   /** The programme's own name, or its kind for the generic names the oven gives in English. */
-  private _program({ program, programKind }: Oven): string | undefined {
+  private _program({ phase, program, programKind }: Oven): string | undefined {
     const t = this._t;
+    if (phase === "cleaning" && program && /^maintenance program$/i.test(program)) return undefined;
     if (program && /^classic program$/i.test(program)) return t("classic");
     if (program && !/^(automatic|manual|special) program$/i.test(program)) return program;
     const kinds = ["manual_cooking", "automatic_cooking", "special_program"];
@@ -233,9 +234,10 @@ export class BoraXboCard extends LitElement {
     const measured = (value: number | undefined, unit: string, sign = false) =>
       value === undefined ? "" : `${t("now")} ${sign ? signed(value) : value} ${unit}`;
     const byCore = oven.targetCore !== undefined;
+    const since = oven.remaining === undefined && oven.duration === undefined ? oven.elapsed : undefined;
     const hint = this._hint(oven);
     // An oven that is off has no figures: no row of dashes.
-    const known = [oven.temperature, oven.targetTemperature, humidity, oven.humidity, oven.duration, oven.remaining, oven.targetCore]
+    const known = [oven.temperature, oven.targetTemperature, humidity, oven.humidity, oven.duration, oven.remaining, oven.elapsed, oven.targetCore]
       .some((value) => value !== undefined);
     const total = (oven.duration ?? 0) * 60;
     const progress = oven.progress !== undefined ? oven.progress / 100 : byCore
@@ -258,8 +260,8 @@ export class BoraXboCard extends LitElement {
             <small>${humidity !== undefined ? measured(oven.humidity, "%", true) : oven.humidity !== undefined ? t("now") : nothing}</small>
           </div>
           <div class="value">
-            <span class="label">${t(byCore ? "core_short" : oven.remaining !== undefined ? "remaining" : "duration")}</span>
-            <b>${byCore ? `${oven.targetCore} °C` : clock(oven.remaining ?? (oven.duration === undefined ? undefined : total))}</b>
+            <span class="label">${t(byCore ? "core_short" : since !== undefined ? "elapsed" : oven.remaining !== undefined ? "remaining" : "duration")}</span>
+            <b>${byCore ? `${oven.targetCore} °C` : clock(since ?? oven.remaining ?? (oven.duration === undefined ? undefined : total))}</b>
             <small>${byCore ? measured(oven.core, "°C") : nothing}</small>
           </div>
         </div>` : nothing}
