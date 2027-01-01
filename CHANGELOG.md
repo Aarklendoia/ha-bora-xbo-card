@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/Aarklendoia/ha-bora-xbo-card/compare/v0.1.0...v0.1.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* read an intensive cleaning as the X BO reports it ([#2](https://github.com/Aarklendoia/ha-bora-xbo-card/issues/2)) ([33a7b0c](https://github.com/Aarklendoia/ha-bora-xbo-card/commit/33a7b0cab4649dc7f974b202857ed5afddf7c854))
+
 ## 0.1.0 (2027-01-01)
 
 
