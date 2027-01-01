@@ -15,7 +15,7 @@ The X BO has no top heat, bottom heat or grill element to pick. It cooks with mo
 - **The door opens after the steam is drawn out.** The card shows the extraction, and can open at once.
 - **Cooldown, steam jet, intensive cleaning and the odour filter** have their place.
 
-- **The drawing is an X BO**, to the proportions of the manual, and moves with the programme: hot air going round, steam rising, humid air leaving, water during a cleaning or a cooldown. The cavity glows with its temperature. Nothing moves when the system asks for reduced motion.
+- **The drawing is an X BO**, after the figures of the manual, and moves with the programme: hot air going round, steam rising, humid air leaving, water during a cleaning or a cooldown. The cavity glows with its temperature. Nothing moves when the system asks for reduced motion.
 
 It also has the six settings BORA publishes in the manual, and its table for adapting a recipe written for a conventional oven.
 
