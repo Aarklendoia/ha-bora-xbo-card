@@ -87,6 +87,8 @@ export interface Oven {
   duration?: number;
   /** Seconds. */
   remaining?: number;
+  /** Seconds since the programme was seen starting, for an oven that does not tell the time left. */
+  elapsed?: number;
   core?: number;
   targetCore?: number;
   light?: boolean;

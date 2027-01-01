@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
 
 const bundle = buildSync({
-  stdin: { contents: 'export * from "./src/climate"; export * from "./src/bora-one-source"; export * from "./src/entity-source"; export * from "./src/local-source";', resolveDir: "." },
+  stdin: { contents: 'export * from "./src/climate"; export * from "./src/scene"; export * from "./src/bora-one-source"; export * from "./src/entity-source"; export * from "./src/local-source";', resolveDir: "." },
   bundle: true, format: "esm", write: false,
 }).outputFiles[0].text;
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-const { modeOf, climateOf, MODES, fromConventional, EntitySource, LocalSource, DemoSource, findOven, BoraOneSource } = await import(
+const { modeOf, climateOf, MODES, fromConventional, EntitySource, LocalSource, DemoSource, findOven, BoraOneSource, sceneOf, glowOf } = await import(
   "data:text/javascript;base64," + Buffer.from(bundle).toString("base64")
 );
 
@@ -185,4 +185,30 @@ test("BORA One: stops, and does nothing else", async () => {
 test("BORA One: Fahrenheit is brought back to the oven's Celsius", () => {
   const { source } = boraOne({ status: "cooking", oven_temperature: ["302", { unit_of_measurement: "°F" }] });
   assert.equal(source.read(now).temperature, 150);
+});
+
+test("BORA One: an intensive cleaning, as an X BO reports it", () => {
+  const { hass, source } = boraOne({
+    status: "cooking", oven_program: "cleaning", oven_program_name: "Maintenance program", oven_temperature: "65",
+    core_temperature: "65.0", program_progress: "0", program_end: "unknown", step_end: "unknown", target_core_temperature: "unknown",
+  });
+  hass.states["sensor.oven_oven_program_renamed"].last_changed = "2027-01-01T11:43:00+00:00";
+  const oven = source.read(now);
+  assert.deepEqual([oven.phase, oven.temperature, oven.elapsed, oven.remaining, oven.core], ["cleaning", 65, 1020, undefined, undefined]);
+});
+
+test("BORA One: no time running beside a time left", () => {
+  const { hass, source } = boraOne({ status: "cooking", oven_program: "manual_cooking", step_end: "2027-01-01T12:10:00+00:00" });
+  hass.states["sensor.oven_oven_program_renamed"].last_changed = "2027-01-01T11:43:00+00:00";
+  assert.equal(source.read(now).elapsed, undefined);
+});
+
+test("each programme has its scene, and an oven at rest has none", () => {
+  const scene = (phase, targetHumidity) => sceneOf({ phase, targetHumidity });
+  assert.deepEqual(
+    [scene("cleaning"), scene("drying"), scene("cooldown", 40), scene("extracting", 40), scene("cooking", 40), scene("cooking", -60), scene("cooking"), scene("paused", 20)],
+    ["wash", "dry", "cool", "extract", "steam", "grill", "air", "steam"],
+  );
+  for (const phase of ["off", "idle", "waiting", "done", "door_open", "unavailable"]) assert.equal(scene(phase, 40), undefined);
+  assert.deepEqual([undefined, 20, 135, 230, 300].map(glowOf), [0, 0, 0.5, 1, 1]);
 });

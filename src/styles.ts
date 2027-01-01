@@ -21,7 +21,7 @@ export const styles = css`
   .error { color: var(--error-color, #c62828); font-size: 0.9em; }
 
   /* The front of the oven: black glass in every theme */
-  .front { background: var(--xbo-glass); color: var(--xbo-ink); border-radius: 10px; overflow: hidden; }
+  .front { background: var(--xbo-glass); color: var(--xbo-ink); border-radius: 5px; overflow: hidden; box-shadow: inset 0 0 0 1.5px #3a4045; }
   .screen { padding: 14px 16px 12px; display: grid; gap: 10px; }
   .phase { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .phase strong { font-size: 1.1em; font-weight: 500; }
@@ -37,21 +37,54 @@ export const styles = css`
   .progress { height: 3px; background: #2c3034; }
   .progress div { height: 100%; background: var(--xbo-ink); transition: width 1s linear; }
 
-  .cavity { display: block; width: 100%; height: auto; max-height: 190px; }
-  .wall { fill: #1b1e21; transition: fill 0.6s; }
-  .lit .wall { fill: #4a4138; }
-  .fan { fill: none; stroke: #5c6268; stroke-width: 1.5; }
-  .blades { fill: #5c6268; transform-origin: 160px 62px; }
-  .rack { stroke: #7b8288; stroke-width: 2; }
-  .tray { fill: #2a2d30; stroke: #858c92; stroke-width: 1; }
-  .food { fill: #a9744a; }
-  .probe { fill: none; stroke: #c3c8cc; stroke-width: 2; }
-  .needle { stroke: #f3f4f5; stroke-width: 3; stroke-linecap: round; }
-  .door { fill: #2f3337; stroke: #858c92; }
+  .cavity { display: block; width: 100%; height: auto; max-height: 320px; }
+  .cavity svg { overflow: hidden; }
+  .sheen { fill: #fff; opacity: 0.025; }
+  .window { fill: none; stroke: #34393d; stroke-width: 2; }
+  .reflection { fill: #fff; opacity: 0.04; }
+  .mark { fill: #c9ced2; font-size: 17px; font-weight: 600; letter-spacing: 3px; }
+  .bottom { stroke: #2c3034; stroke-width: 2; }
+  .wall { fill: #16191b; }
+  .side { fill: #1c2023; }
+  .deep { fill: #121517; }
+  .wall, .side { transition: fill 0.6s; }
+  .lit .wall { fill: #85807a; }
+  .lit .side { fill: #9c968e; }
+  .lit .deep { fill: #6d6862; }
+  .glow { fill: #e0521a; }
+  .led { fill: #2a2f33; }
+  .lit .led { fill: #fff4dc; }
+  .hole { fill: #0c0e0f; stroke: #3b4146; }
+  .lit .hole { fill: #2b2a29; stroke: #b9b3ab; }
+  .blades { fill: #3b4146; transform-origin: 160px 88px; }
+  .lit .blades { fill: #d0cac1; }
+  .grille { fill: none; stroke: #23282b; stroke-width: 3; }
+  .lit .grille { stroke: #77726c; }
+  .hub { fill: #30363a; }
+  .lit .hub { fill: #b9b3ab; }
+  .rack { stroke: #4d545a; stroke-width: 2.5; }
+  .lit .rack { stroke: #dad5cd; }
+  .inlet { fill: none; stroke: #4d545a; stroke-width: 4; stroke-linecap: round; }
+  .lit .inlet { stroke: #d0cac1; }
+  .tray { fill: #1d2023; stroke: #5c6268; stroke-width: 1; }
+  .lit .tray { fill: #3a3733; stroke: #c9c3ba; }
+  .food { fill: #a9693a; }
+  .probe { fill: none; stroke: #4d545a; stroke-width: 3; stroke-linecap: round; }
+  .needle { stroke: #5c6268; stroke-width: 3; stroke-linecap: round; }
+  .lit .probe { stroke: #24211f; }
+  .lit .needle { stroke: #f3f4f5; }
+  .seal { fill: #050606; }
+  .door { fill: #1d2124; stroke: #43494e; }
+  .pane { fill: #0b0d0e; stroke: #43494e; }
+  .edge { fill: #30363a; }
   .steam, .out { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.35; }
-  .steam { stroke: #cfe6f3; }
-  .out { stroke: #eda04c; }
-  .live .steam, .live .out { opacity: 0.8; }
+  .steam { stroke: #f2faff; stroke-width: 4; }
+  .out { stroke: #ffc277; }
+  .stream { fill: none; stroke: #ffd9b0; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 16 20; opacity: 0.35; }
+  .drop { stroke: #a9e0ff; stroke-width: 2.5; stroke-linecap: round; opacity: 0.5; }
+  .pool { fill: #3f8fbd; opacity: 0.55; }
+  .bubble { fill: none; stroke: #d6eefa; stroke-width: 1.5; opacity: 0.6; }
+  .live .steam, .live .out, .live .stream { opacity: 0.8; }
 
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   button {
@@ -115,8 +148,26 @@ export const styles = css`
     .live .blades { animation: spin 1.6s linear infinite; }
     .live .steam { animation: rise 3.5s ease-in-out infinite; }
     .live .out { animation: leave 1.6s ease-in infinite; }
+    .live .stream { animation: flow 1.4s linear infinite; }
+    .live .drop { animation: fall 1.3s linear infinite; }
+    .live .pool { animation: wave 4s linear infinite; }
+    .live .bubble { animation: bubble 4s ease-out infinite; }
+    .live .glow { animation: glow 4s ease-in-out infinite; }
   }
   @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes flow { to { stroke-dashoffset: -36; } }
+  @keyframes wave { to { transform: translateX(-40px); } }
+  @keyframes glow { 50% { opacity: 0.7; } }
+  @keyframes fall {
+    0% { opacity: 0; }
+    15%, 80% { opacity: 0.9; }
+    100% { opacity: 0; transform: translateY(126px); }
+  }
+  @keyframes bubble {
+    0% { opacity: 0; transform: translateY(8px); }
+    30% { opacity: 0.8; }
+    100% { opacity: 0; transform: translateY(-34px); }
+  }
   @keyframes rise {
     0% { opacity: 0; transform: translateY(12px); }
     50% { opacity: 0.8; }

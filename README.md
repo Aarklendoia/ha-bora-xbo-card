@@ -9,11 +9,13 @@ A Lovelace card for the BORA X BO steam oven, built around the way this oven act
 
 The X BO has no top heat, bottom heat or grill element to pick. It cooks with moving air and a climate, which a thermostat or a generic oven card cannot show:
 
-- **Humidity goes from −100 to +100 %**, in steps of 20. Above zero the oven adds steam; below zero it draws humid air out to brown the food. The slider fills from its middle, and the drawing of the cavity shows steam rising or air leaving.
+- **Humidity goes from −100 to +100 %**, in steps of 20. Above zero the oven adds steam; below zero it draws humid air out to brown the food. The slider fills from its middle.
 - **Modes are climates.** Hot air, with humidity, steam and hot-air grill are read from the temperature and the humidity, and choosing one sets both.
 - **Cooking ends on a time or on a core temperature**, measured by the four-point probe.
 - **The door opens after the steam is drawn out.** The card shows the extraction, and can open at once.
 - **Cooldown, steam jet, intensive cleaning and the odour filter** have their place.
+
+- **The drawing is an X BO**, to the proportions of the manual, and moves with the programme: hot air going round, steam rising, humid air leaving, water during a cleaning or a cooldown. The cavity glows with its temperature. Nothing moves when the system asks for reduced motion.
 
 It also has the six settings BORA publishes in the manual, and its table for adapting a recipe written for a conventional oven.
 
@@ -31,10 +33,12 @@ It shows the programme and its step, the temperature, humidity and core temperat
 
 What this link does not give, the card does not make up:
 
+- An intensive cleaning comes without a time left. The card shows how long it has been running, counted by Home Assistant: the count starts again when the Bluetooth link is lost.
+- The probe measures the air when it is not in the food, so its temperature is shown only with a core temperature set.
 - The oven does not tell preheating or cooldown apart from cooking, and the firmware tested by the integration's users never reports the door. There is no steam extraction, light or cleaning gauge either.
 - The integration reports a humidity setting of 0 % or less as unknown. The card then shows no humidity, even if the oven is drawing humid air out.
 
-This was written from the integration's code (1.0.7b4) and its users' reports, and tested against simulated entities, not yet against a real oven.
+This was written from the integration's code (1.0.7b4) and its users' reports, and tested against simulated entities. On a real oven, only standby and the start of an intensive cleaning have been checked so far, by their values.
 
 **Without a connected oven**, or with `local: true`. The card helps choose the settings to copy onto the oven, and runs a countdown, kept by the browser. It commands nothing, does not notify, and shows no measure, door or light, since it knows nothing of them.
 

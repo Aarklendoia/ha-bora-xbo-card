@@ -1,4 +1,4 @@
-// The card in its ways of working. #dark, #en, #local, #demo, #connected, #automatic, #manual, #off for one alone.
+// The card in its ways of working. #dark, #en, #local, #demo, #connected, #automatic, #manual, #cleaning, #door, #off for one alone.
 import "../dist/bora-xbo-card.js";
 customElements.define("ha-card", class extends HTMLElement {
   connectedCallback() {
@@ -38,7 +38,7 @@ const end = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
 const oven = (device, values) => {
   for (const [translation_key, state] of Object.entries({ oven_program: "none", error: "none", ...values })) {
     const entity_id = `${translation_key === "stop_program" ? "button" : "sensor"}.${device}_${translation_key}`;
-    states[entity_id] = { entity_id, state: String(state), attributes: {} };
+    states[entity_id] = { entity_id, state: String(state), attributes: {}, last_changed: end(-17) };
     registry[entity_id] = { entity_id, device_id: device, platform: "bora_one", translation_key };
   }
 };
@@ -51,6 +51,14 @@ oven("manual", {
   status: "cooking", oven_program: "manual_cooking", oven_program_name: "Classic program", oven_cooking_step: "CombiSteam",
   oven_temperature: 191, oven_target_temperature: 220, oven_humidity: "unknown", oven_target_humidity: "unknown", core_temperature: 192,
   program_progress: 0, step_end: end(24.8), program_end: "unknown", egg_timer_end: end(5), child_lock: "on", stop_program: "unknown",
+});
+oven("cleaning", {
+  status: "cooking", oven_program: "cleaning", oven_program_name: "Maintenance program", oven_temperature: 65, core_temperature: 65,
+  program_progress: 0, stop_program: "unknown",
+});
+oven("door", {
+  status: "cooking", oven_program: "manual_cooking", oven_program_name: "Classic program", oven_temperature: 120, oven_target_temperature: 180,
+  oven_target_humidity: 60, step_end: end(12), door: "on", stop_program: "unknown",
 });
 oven("off", { status: "off", stop_program: "unavailable" });
 
@@ -69,6 +77,8 @@ const configs = {
   connected: { name: "X BO (entités)", entities, phases: { Aspiration: "extracting" } },
   automatic: { device: "automatic" },
   manual: { device: "manual" },
+  cleaning: { device: "cleaning" },
+  door: { device: "door" },
   off: { device: "off" },
 };
 const only = Object.keys(configs).find(has);

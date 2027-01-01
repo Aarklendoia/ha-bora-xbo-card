@@ -70,6 +70,12 @@ export class BoraOneSource implements Source {
     }
   }
 
+  /** Counted by Home Assistant, so it starts again when the link to the oven is lost. */
+  private _elapsed(now: number): number | undefined {
+    const since = Date.parse(this._entity("oven_program")?.last_changed ?? "");
+    return Number.isFinite(since) ? Math.max(0, (now - since) / 1000) : undefined;
+  }
+
   read(now: number): Oven {
     const phase = this._phase();
     if (["released", "off", "unavailable"].includes(phase)) return { phase };
@@ -86,6 +92,7 @@ export class BoraOneSource implements Source {
       error: error === "none" ? undefined : error,
     };
     if (!active) return oven;
+    const targetCore = this._number("target_core_temperature");
     return {
       ...oven,
       program: this._text("oven_program_name"),
@@ -96,11 +103,13 @@ export class BoraOneSource implements Source {
       targetHumidity: this._number("oven_target_humidity"),
       // Manual cooking is a single step and has no programme end.
       remaining: program ?? step,
+      elapsed: (program ?? step) === undefined ? this._elapsed(now) : undefined,
       stepRemaining: program !== undefined ? step : undefined,
       // Stays at 0 in manual cooking.
       progress: this._number("program_progress") || undefined,
-      core: this._number("core_temperature"),
-      targetCore: this._number("target_core_temperature"),
+      // The probe may live in the oven: without a target, it only measures the air.
+      core: targetCore === undefined ? undefined : this._number("core_temperature"),
+      targetCore,
     };
   }
 
