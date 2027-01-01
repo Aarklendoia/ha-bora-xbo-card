@@ -19,6 +19,7 @@ export interface HomeAssistant {
   entities?: Record<string, EntityRegistryEntry>;
   language?: string;
   locale?: { language: string };
+  callWS?<T>(message: Record<string, unknown>): Promise<T>;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -54,6 +55,8 @@ export interface BoraXboCardConfig {
   phases?: Record<string, Phase>;
   /** The user's own videos, by climate or by phase, in place of the drawing. */
   videos?: Partial<Record<Phase | Climate, string>>;
+  /** Minutes an intensive cleaning is expected to take; 0 for no estimate. */
+  cleaning_duration?: number;
   show_presets?: boolean;
   show_converter?: boolean;
 }
@@ -94,6 +97,10 @@ export interface Oven {
   remaining?: number;
   /** Seconds since the programme was seen starting, for an oven that does not tell the time left. */
   elapsed?: number;
+  /** When the cleaning under way should end, in milliseconds: an estimate, the oven does not tell. */
+  estimatedEnd?: number;
+  /** The oven is at rest after a cleaning that went to its end. */
+  cleaned?: boolean;
   core?: number;
   targetCore?: number;
   light?: boolean;

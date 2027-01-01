@@ -1,3 +1,4 @@
+import { CLEANING_MINUTES, isComplete, lastCleaning, type Cleaning, type Recorded } from "./cleaning";
 import { CORE } from "./climate";
 import type { Action, HassEntity, HomeAssistant, Oven, Phase, Range, Source } from "./types";
 
@@ -27,7 +28,10 @@ export function findOven(hass: HomeAssistant, device?: string): BoraOneEntities 
 
 /** Reads the X BO through the BORA One integration, which can stop a programme and nothing else. */
 export class BoraOneSource implements Source {
-  constructor(private _hass: HomeAssistant, private _ids: BoraOneEntities) {}
+  constructor(
+    private _hass: HomeAssistant, private _ids: BoraOneEntities,
+    private _recorded: Recorded = { program: [], status: [] }, private _cleaningMinutes = CLEANING_MINUTES,
+  ) {}
 
   private _entity(key: Key): HassEntity | undefined {
     const entity = this._hass.states[this._ids[key] ?? ""];
@@ -70,6 +74,19 @@ export class BoraOneSource implements Source {
     }
   }
 
+  private _cleaning(): Cleaning | undefined {
+    // The recorder lags by a few seconds: the present states come last.
+    const upToNow = (rows: Recorded["program"], key: Key): Recorded["program"] => {
+      const entity = this._hass.states[this._ids[key] ?? ""];
+      const since = Date.parse(entity?.last_changed ?? "");
+      return entity && Number.isFinite(since) ? [...rows, [entity.state, since]] : rows;
+    };
+    return lastCleaning({
+      program: upToNow(this._recorded.program, "oven_program"),
+      status: upToNow(this._recorded.status, "status"),
+    });
+  }
+
   /** Counted by Home Assistant, so it starts again when the link to the oven is lost. */
   private _elapsed(now: number): number | undefined {
     const since = Date.parse(this._entity("oven_program")?.last_changed ?? "");
@@ -91,7 +108,19 @@ export class BoraOneSource implements Source {
       eggTimer: this._left("egg_timer_end", now),
       error: error === "none" ? undefined : error,
     };
+    // The countdown of the shutdown stays at 0 for its last minutes.
+    if (phase === "shutdown") return { ...oven, remaining: step || undefined };
+    if (phase === "idle") {
+      const cleaning = this._cleaning();
+      return cleaning && isComplete(cleaning, this._cleaningMinutes) ? { ...oven, phase: "done", cleaned: true } : oven;
+    }
     if (!active) return oven;
+    if (phase === "cleaning") {
+      const start = this._cleaning()?.start;
+      const end = start === undefined ? 0 : start + this._cleaningMinutes * 60_000;
+      // Past its time, the estimate was wrong: the time running says more.
+      if (start !== undefined) Object.assign(oven, { elapsed: Math.max(0, (now - start) / 1000), estimatedEnd: end > now ? end : undefined });
+    }
     const targetCore = this._number("target_core_temperature");
     return {
       ...oven,
@@ -103,7 +132,7 @@ export class BoraOneSource implements Source {
       targetHumidity: this._number("oven_target_humidity"),
       // Manual cooking is a single step and has no programme end.
       remaining: program ?? step,
-      elapsed: (program ?? step) === undefined ? this._elapsed(now) : undefined,
+      elapsed: (program ?? step) === undefined ? oven.elapsed ?? this._elapsed(now) : undefined,
       stepRemaining: program !== undefined ? step : undefined,
       // Stays at 0 in manual cooking.
       progress: this._number("program_progress") || undefined,

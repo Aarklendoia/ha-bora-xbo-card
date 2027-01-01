@@ -1,4 +1,4 @@
-// The card in its ways of working. #dark, #en, #local, #demo, #connected, #automatic, #manual, #cleaning, #door, #film, #missing, #off for one alone.
+// The card in its ways of working. #dark, #en, #local, #demo, #connected, #automatic, #manual, #cleaning, #cleaned, #shutdown, #door, #film, #missing, #off for one alone.
 import "../dist/bora-xbo-card.js";
 customElements.define("ha-card", class extends HTMLElement {
   connectedCallback() {
@@ -37,8 +37,9 @@ const registry = {};
 const end = (minutes) => new Date(Date.now() + minutes * 60_000).toISOString();
 const oven = (device, values) => {
   for (const [translation_key, state] of Object.entries({ oven_program: "none", error: "none", ...values })) {
+    if (translation_key === "since") continue;
     const entity_id = `${translation_key === "stop_program" ? "button" : "sensor"}.${device}_${translation_key}`;
-    states[entity_id] = { entity_id, state: String(state), attributes: {}, last_changed: end(-17) };
+    states[entity_id] = { entity_id, state: String(state), attributes: {}, last_changed: end(values.since ?? -17) };
     registry[entity_id] = { entity_id, device_id: device, platform: "bora_one", translation_key };
   }
 };
@@ -60,11 +61,23 @@ oven("door", {
   status: "cooking", oven_program: "manual_cooking", oven_program_name: "Classic program", oven_temperature: 120, oven_target_temperature: 180,
   oven_target_humidity: 60, step_end: end(12), door: "on", stop_program: "unknown",
 });
+// Home Assistant restarted 17 minutes ago, in the middle of this cleaning: only the recorder knows its start.
+const recorder = {
+  "sensor.cleaning_oven_program": [["cleaning", -137]],
+  "sensor.cleaned_oven_program": [["cleaning", -260]],
+};
+oven("cleaned", { status: "standby", oven_temperature: 88, since: -16 });
+oven("shutdown", {
+  status: "standby", oven_program_name: "Shutdown program", oven_cooking_step: "Shutdown", oven_temperature: 83, oven_humidity: 50, step_end: end(14),
+});
 oven("off", { status: "off", stop_program: "unavailable" });
 
 const cards = [];
 const hass = () => ({
   states: { ...states }, entities: registry, language, locale: { language },
+  async callWS({ entity_ids }) {
+    return Object.fromEntries(entity_ids.map((id) => [id, (recorder[id] ?? []).map(([s, minutes]) => ({ s, lu: Date.now() / 1000 + minutes * 60 }))]));
+  },
   async callService(domain, service, data) {
     document.getElementById("log").textContent += `${domain}.${service} ${JSON.stringify(data)}\n`;
     if (service === "set_value") states[data.entity_id] = { ...states[data.entity_id], state: String(data.value) };
@@ -78,6 +91,8 @@ const configs = {
   automatic: { device: "automatic" },
   manual: { device: "manual" },
   cleaning: { device: "cleaning" },
+  cleaned: { device: "cleaned" },
+  shutdown: { device: "shutdown" },
   film: { device: "cleaning", videos: { cleaning: "./film.webm" } },
   missing: { device: "cleaning", videos: { cleaning: "./missing.webm" } },
   door: { device: "door" },

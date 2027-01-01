@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { mdiLightbulbOnOutline, mdiLightbulbOutline, mdiMinus, mdiPlus } from "@mdi/js";
 import { MODES, PRESETS, clamp, climateOf, fromConventional, modeOf, type Mode, type Preset } from "./climate";
 import { BoraOneSource, findOven, type BoraOneEntities } from "./bora-one-source";
+import { CLEANING_MINUTES, recorded, type Recorded } from "./cleaning";
 import { cavity } from "./cavity";
 import { videoOf } from "./scene";
 import { EntitySource } from "./entity-source";
@@ -34,6 +35,9 @@ export class BoraXboCard extends LitElement {
   @state() private _askStop = false;
   /** Videos that did not load: the drawing takes their place. */
   @state() private _broken: string[] = [];
+  /** What the recorder kept of the oven, to time a cleaning. */
+  @state() private _recorded?: Recorded;
+  private _recordedFor = "";
   private _own: LocalSource = new LocalSource();
   private _boraOne?: BoraOneEntities;
   private _timer?: number;
@@ -52,6 +56,8 @@ export class BoraXboCard extends LitElement {
     if (!config) throw new Error("Invalid configuration");
     if (config.entities && typeof config.entities !== "object") throw new Error("entities must be a mapping");
     if (config.videos && (typeof config.videos !== "object" || Array.isArray(config.videos))) throw new Error("videos must be a mapping");
+    const minutes = config.cleaning_duration;
+    if (minutes !== undefined && !(typeof minutes === "number" && minutes >= 0)) throw new Error("cleaning_duration must be a number of minutes");
     this._broken = [];
     if (Boolean(config.demo) !== this._own instanceof DemoSource)
       this._own = config.demo ? new DemoSource() : new LocalSource();
@@ -90,9 +96,29 @@ export class BoraXboCard extends LitElement {
     const old = changed.get("hass") as HomeAssistant | undefined;
     if (this.hass && (changed.has("_config") || !old || old.entities !== this.hass.entities))
       this._boraOne = findOven(this.hass, this._config?.device);
+    this._recall();
     // A question about a cooking that has ended must not wait for the next one.
     if (this._askStop && this.hass && this._config && ["idle", "done", "off", "shutdown", "released", "unavailable"].includes(this._source.read(Date.now()).phase))
       this._askStop = false;
+  }
+
+  /** Asks the recorder again each time the oven changes programme or state. */
+  private _recall(): void {
+    const states = this.hass?.states;
+    const program = states?.[this._boraOne?.oven_program ?? ""];
+    const status = states?.[this._boraOne?.status ?? ""];
+    if (!program || !status || !this._config || this._kind !== "bora_one") return;
+    const asked = [program, status].map((entity) => `${entity.entity_id} ${entity.last_changed}`).join();
+    if (asked === this._recordedFor) return;
+    this._recordedFor = asked;
+    this._recorded = undefined;
+    void recorded(this.hass!, program.entity_id, status.entity_id).then((rows) => {
+      if (asked === this._recordedFor) this._recorded = rows;
+    });
+  }
+
+  private get _cleaningMinutes(): number {
+    return this._config?.cleaning_duration ?? CLEANING_MINUTES;
   }
 
   protected updated(): void {
@@ -127,7 +153,7 @@ export class BoraXboCard extends LitElement {
       case "entities":
         return new EntitySource(this.hass!, this._config!);
       case "bora_one":
-        return new BoraOneSource(this.hass!, this._boraOne!);
+        return new BoraOneSource(this.hass!, this._boraOne!, this._recorded, this._cleaningMinutes);
       default:
         return this._own;
     }
@@ -218,6 +244,8 @@ export class BoraXboCard extends LitElement {
     const local = this._kind === "local";
     if (oven.phase === "error" && oven.error) return t("error_hint", { code: oven.error });
     if (local && oven.phase === "cooking" && oven.targetCore !== undefined) return t("core_local", { core: oven.targetCore });
+    if (oven.cleaned) return t("cleaned_hint");
+    if (oven.estimatedEnd !== undefined) return t("estimate_hint");
     if (["waiting", "cooldown", "extracting", "door_open", "shutdown", "released"].includes(oven.phase)) return t(`${oven.phase}_hint` as LocalizeKey);
     return local ? t("local") : undefined;
   }
@@ -232,6 +260,11 @@ export class BoraXboCard extends LitElement {
     return programKind && kinds.includes(programKind) ? t(programKind as LocalizeKey) : program;
   }
 
+  private _time(at: number): string {
+    const language = this.hass?.locale?.language ?? this.hass?.language;
+    return new Date(at).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" });
+  }
+
   /** What the three figures do not say; only an oven that reports it has any. */
   private _details(oven: Oven): string[] {
     const t = this._t;
@@ -239,6 +272,7 @@ export class BoraXboCard extends LitElement {
     if (oven.step)
       details.push(oven.stepRemaining ? `${t("step")} ${oven.step}, ${clock(oven.stepRemaining)}` : `${t("step")} ${oven.step}`);
     if (oven.targetCore !== undefined && oven.remaining !== undefined) details.push(`${t("remaining")} ${clock(oven.remaining)}`);
+    if (oven.estimatedEnd !== undefined) details.push(`${t("elapsed")} ${clock(oven.elapsed)}`);
     if (oven.targetCore === undefined && oven.core !== undefined && this._kind !== "demo")
       details.push(`${t("probe")} ${oven.core} °C`);
     if (oven.eggTimer) details.push(`${t("egg_timer")} ${clock(oven.eggTimer)}`);
@@ -260,13 +294,15 @@ export class BoraXboCard extends LitElement {
     const known = [oven.temperature, oven.targetTemperature, humidity, oven.humidity, oven.duration, oven.remaining, oven.elapsed, oven.targetCore]
       .some((value) => value !== undefined);
     const total = (oven.duration ?? 0) * 60;
-    const progress = oven.progress !== undefined ? oven.progress / 100 : byCore
+    const estimate = oven.estimatedEnd;
+    const progress = estimate !== undefined ? 1 - (estimate - this._now) / (this._cleaningMinutes * 60_000)
+      : oven.progress !== undefined ? oven.progress / 100 : byCore
       ? oven.core !== undefined ? oven.core / oven.targetCore! : undefined
       : oven.remaining !== undefined && total ? 1 - oven.remaining / total : undefined;
     return html`<div class="front">
       <div class="screen">
         <div class="phase" aria-live="polite">
-          <strong>${t(oven.phase)}</strong>${demo ? html`<span>${t("demo")}</span>` : this._program(oven) ? html`<span>${this._program(oven)}</span>` : nothing}
+          <strong>${t(oven.cleaned ? "cleaned" : oven.phase)}</strong>${demo ? html`<span>${t("demo")}</span>` : this._program(oven) ? html`<span>${this._program(oven)}</span>` : nothing}
         </div>
         ${known ? html`<div class="values">
           <div class="value">
@@ -280,8 +316,8 @@ export class BoraXboCard extends LitElement {
             <small>${humidity !== undefined ? measured(oven.humidity, "%", true) : oven.humidity !== undefined ? t("now") : nothing}</small>
           </div>
           <div class="value">
-            <span class="label">${t(byCore ? "core_short" : since !== undefined ? "elapsed" : oven.remaining !== undefined ? "remaining" : "duration")}</span>
-            <b>${byCore ? `${oven.targetCore} °C` : clock(since ?? oven.remaining ?? (oven.duration === undefined ? undefined : total))}</b>
+            <span class="label">${t(byCore ? "core_short" : estimate !== undefined ? "estimated_end" : since !== undefined ? "elapsed" : oven.remaining !== undefined ? "remaining" : "duration")}</span>
+            <b>${byCore ? `${oven.targetCore} °C` : estimate !== undefined ? this._time(estimate) : clock(since ?? oven.remaining ?? (oven.duration === undefined ? undefined : total))}</b>
             <small>${byCore ? measured(oven.core, "°C") : nothing}</small>
           </div>
         </div>` : nothing}
@@ -289,7 +325,7 @@ export class BoraXboCard extends LitElement {
         ${hint ? html`<div class="hint">${hint}</div>` : nothing}
       </div>
       <div class="progress">
-        ${progress !== undefined && RUNNING.includes(oven.phase)
+        ${progress !== undefined && (RUNNING.includes(oven.phase) || estimate !== undefined)
           ? html`<div style="width:${clamp(progress * 100, { min: 0, max: 100 })}%"></div>`
           : nothing}
       </div>

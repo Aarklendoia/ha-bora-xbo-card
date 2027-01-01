@@ -2,6 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ENTITY_KEYS, type BoraXboCardConfig, type EntityKey, type HomeAssistant } from "./types";
 import { PLATFORM } from "./bora-one-source";
+import { CLEANING_MINUTES } from "./cleaning";
 import { localizer, type LocalizeKey } from "./localize";
 
 const NUMBER = ["number", "input_number"];
@@ -24,6 +25,7 @@ const LABELS: Record<string, LocalizeKey> = {
   demo: "config_demo",
   local: "config_local",
   device: "config_device",
+  cleaning_duration: "config_cleaning",
   show_presets: "config_presets",
   show_converter: "config_converter",
   entities: "config_entities",
@@ -44,6 +46,7 @@ export class BoraXboCardEditor extends LitElement {
     const schema = [
       { name: "name", selector: { text: {} } },
       { name: "device", selector: { device: { integration: PLATFORM } } },
+      { name: "cleaning_duration", selector: { number: { min: 0, max: 600, mode: "box", unit_of_measurement: "min" } } },
       ...Object.keys(FLAGS).map((name) => ({ name, selector: { boolean: {} } })),
       {
         name: "entities",
@@ -57,7 +60,7 @@ export class BoraXboCardEditor extends LitElement {
     ];
     return html`<ha-form
       .hass=${this.hass}
-      .data=${{ ...FLAGS, ...this._config }}
+      .data=${{ ...FLAGS, cleaning_duration: CLEANING_MINUTES, ...this._config }}
       .schema=${schema}
       .computeLabel=${(item: { name: string }) =>
         ENTITY_KEYS.includes(item.name as EntityKey)
@@ -72,6 +75,7 @@ export class BoraXboCardEditor extends LitElement {
     const config: Record<string, any> = { ...event.detail.value };
     // Only what differs from the defaults is written to the card's YAML.
     for (const [key, value] of Object.entries(FLAGS)) if (config[key] === value) delete config[key];
+    if (config.cleaning_duration === CLEANING_MINUTES) delete config.cleaning_duration;
     for (const key of ["name", "device"]) if (!config[key]) delete config[key];
     const entities = Object.fromEntries(Object.entries(config.entities ?? {}).filter(([, id]) => id));
     if (Object.keys(entities).length) config.entities = entities;

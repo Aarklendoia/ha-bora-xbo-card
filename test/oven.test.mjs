@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
 
 const bundle = buildSync({
-  stdin: { contents: 'export * from "./src/climate"; export * from "./src/scene"; export * from "./src/bora-one-source"; export * from "./src/entity-source"; export * from "./src/local-source";', resolveDir: "." },
+  stdin: { contents: 'export * from "./src/climate"; export * from "./src/cleaning"; export * from "./src/scene"; export * from "./src/bora-one-source"; export * from "./src/entity-source"; export * from "./src/local-source";', resolveDir: "." },
   bundle: true, format: "esm", write: false,
 }).outputFiles[0].text;
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-const { modeOf, climateOf, MODES, fromConventional, EntitySource, LocalSource, DemoSource, findOven, BoraOneSource, sceneOf, glowOf, videoOf } = await import(
+const { modeOf, climateOf, MODES, fromConventional, EntitySource, LocalSource, DemoSource, findOven, BoraOneSource, sceneOf, glowOf, videoOf, lastCleaning, recorded } = await import(
   "data:text/javascript;base64," + Buffer.from(bundle).toString("base64")
 );
 
@@ -195,6 +195,65 @@ test("BORA One: an intensive cleaning, as an X BO reports it", () => {
   hass.states["sensor.oven_oven_program_renamed"].last_changed = "2027-01-01T11:43:00+00:00";
   const oven = source.read(now);
   assert.deepEqual([oven.phase, oven.temperature, oven.elapsed, oven.remaining, oven.core], ["cleaning", 65, 1020, undefined, undefined]);
+});
+
+/** The oven on 2027-01-01, as recorded; Home Assistant was restarted at 14:58, during the cleaning. */
+const at = (time) => Date.parse(`2027-01-01T${time}+01:00`);
+const PROGRAM = [["none", at("13:18:12")], ["unavailable", at("13:20:44")], [null, at("13:20:45")], ["none", at("13:21:58")], ["cleaning", at("13:22:20")]];
+const STATUS = [["off", at("13:19:08")], ["standby", at("13:19:34")], ["standby", at("13:21:58")], ["cooking", at("13:22:20")]];
+
+/** That oven seen at a given time, with each entity's state and the time it took it. */
+function cleaned(time, program, status, { minutes, history = { program: PROGRAM, status: STATUS }, ...states } = {}) {
+  const { hass } = boraOne({ status: status[0], oven_program: program[0], ...states });
+  hass.states["sensor.oven_oven_program_renamed"].last_changed = new Date(at(program[1])).toISOString();
+  hass.states["sensor.oven_status_renamed"].last_changed = new Date(at(status[1])).toISOString();
+  return new BoraOneSource(hass, findOven(hass), history, minutes).read(at(time));
+}
+
+test("a cleaning is timed from its real start, even after a restart", () => {
+  const running = (time, options) => cleaned(time, ["cleaning", "14:58:24"], ["cooking", "14:58:24"], options);
+  const oven = running("15:22:20");
+  assert.deepEqual([oven.phase, oven.elapsed, oven.estimatedEnd], ["cleaning", 7200, at("17:25:20")]);
+  assert.equal(running("17:25:40").estimatedEnd, undefined);
+  assert.equal(running("17:25:40").elapsed, 4 * 3600 + 200);
+  assert.equal(running("15:22:20", { minutes: 0 }).estimatedEnd, undefined);
+  // Without the recorder, the entity's own last change is all there is.
+  const alone = { program: [], status: [] };
+  assert.equal(running("15:08:24", { history: alone }).elapsed, 600);
+});
+
+test("a cleaning that went to its end says so, until the oven is switched off", () => {
+  const phase = (...args) => { const oven = cleaned(...args); return [oven.phase, oven.cleaned]; };
+  const ended = ["none", "17:25:47"];
+  assert.deepEqual(phase("17:27:00", ended, ["standby", "17:25:47"]), ["done", true]);
+  assert.deepEqual(phase("17:27:00", ended, ["standby", "17:25:47"], { minutes: 0 }), ["idle", undefined]);
+  // Stopped after an hour.
+  assert.deepEqual(phase("14:30:00", ["none", "14:22:20"], ["standby", "14:22:20"]), ["idle", undefined]);
+  // Switched on again later: the programme was "none" all along.
+  const history = { program: [...PROGRAM, ["none", at("17:25:47")]], status: [...STATUS, ["standby", at("17:25:47")], ["off", at("17:46:56")]] };
+  assert.deepEqual(phase("19:00:00", ended, ["standby", "18:59:00"], { history }), ["idle", undefined]);
+});
+
+test("an end that was not seen is not called complete", () => {
+  const lost = [...PROGRAM, ["unavailable", at("13:40:00")]];
+  assert.equal(lastCleaning({ program: [...lost, ["none", at("18:00:00")]], status: [] }), undefined);
+  assert.deepEqual(lastCleaning({ program: [...lost, ["cleaning", at("13:45:00")]], status: [] }), { start: at("13:22:20") });
+});
+
+test("the recorder's rows are read, and its silence is no failure", async () => {
+  const asked = [];
+  const callWS = async (message) => (asked.push(message), { "sensor.p": [{ s: "cleaning", lu: 20, lc: 10 }, { s: "none", lu: 30 }] });
+  assert.deepEqual(await recorded({ callWS }, "sensor.p", "sensor.s"), { program: [["cleaning", 10_000], ["none", 30_000]], status: [] });
+  assert.deepEqual(asked[0].entity_ids, ["sensor.p", "sensor.s"]);
+  const none = { program: [], status: [] };
+  assert.deepEqual(await recorded({ callWS: async () => { throw new Error(); } }, "sensor.p", "sensor.s"), none);
+  assert.deepEqual(await recorded({}, "sensor.p", "sensor.s"), none);
+});
+
+test("BORA One: the shutdown tells its time left", () => {
+  const shutdown = (step_end) => boraOne({ status: "standby", oven_program_name: "Shutdown program", step_end }).source.read(now);
+  assert.deepEqual([shutdown("2027-01-01T12:10:00Z").phase, shutdown("2027-01-01T12:10:00Z").remaining], ["shutdown", 600]);
+  assert.equal(shutdown("2027-01-01T12:00:00Z").remaining, undefined);
 });
 
 test("BORA One: no time running beside a time left", () => {
