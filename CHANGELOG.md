@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/Aarklendoia/ha-bora-xbo-card/compare/v0.3.0...v0.3.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* tell a drying from a cleaning by its temperature ([#8](https://github.com/Aarklendoia/ha-bora-xbo-card/issues/8)) ([2f40861](https://github.com/Aarklendoia/ha-bora-xbo-card/commit/2f40861ff29ab93c984e0ade0fe110d08b5b38aa))
+
 ## [0.3.0](https://github.com/Aarklendoia/ha-bora-xbo-card/compare/v0.2.0...v0.3.0) (2027-01-01)
 
 
