@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Aarklendoia/ha-bora-xbo-card/compare/v0.3.1...v0.4.0) (2027-01-02)
+
+
+### Features
+
+* show what the oven uses, from a meter of the user's own ([#10](https://github.com/Aarklendoia/ha-bora-xbo-card/issues/10)) ([8267087](https://github.com/Aarklendoia/ha-bora-xbo-card/commit/8267087b6a275d123d03afdbd85dbf64ad7c01cb))
+
 ## [0.3.1](https://github.com/Aarklendoia/ha-bora-xbo-card/compare/v0.3.0...v0.3.1) (2027-01-02)
 
 
