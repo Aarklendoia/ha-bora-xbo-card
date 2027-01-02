@@ -14,7 +14,7 @@ import { styles } from "./styles";
 import { RUNNING, type Action, type BoraXboCardConfig, type HomeAssistant, type Oven, type Source } from "./types";
 import "./editor";
 
-const VERSION = "0.3.1"; // x-release-please-version
+const VERSION = "0.4.0"; // x-release-please-version
 /** How long a value just sent stays shown while the oven has not reported it. */
 const PENDING_MS = 4_000;
 
