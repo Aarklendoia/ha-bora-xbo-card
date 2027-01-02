@@ -33,13 +33,14 @@ It shows the programme and its step, the temperature, humidity and core temperat
 
 What this link does not give, the card does not make up:
 
-- A cleaning comes without a time left. The card **estimates** its end from its start, found in Home Assistant's history, and from the time an intensive cleaning took on a real oven (4 h 03 min). It varies, says the manual: set `cleaning_duration` to what yours takes. The oven has not been seen telling a quick cleaning from an intensive one, so the estimate is wrong for a quick one.
+- A cleaning comes without a time left. The card **estimates** its end from its start, found in Home Assistant's history, and from the time an intensive cleaning took on a real oven (4 h 03 min). It varies, says the manual: set `cleaning_duration` to what yours takes. The oven has not been seen telling a quick cleaning from an intensive one, so the time is given as the end "if intensive".
+- A drying (12 min) is announced exactly like a cleaning. The card says "Cleaning or drying" for 5 minutes, then goes by the temperature: above 100 °C it is a drying, since the water of a cleaning cools the oven. This rests on one recording of each.
 - The integration reports a finished cleaning as stopped. The card calls it finished when it lasted at least 90 % of `cleaning_duration`, until the oven is switched off.
 - The probe measures the air when it is not in the food, so its temperature is shown only with a core temperature set.
 - The oven does not tell preheating or cooldown apart from cooking, and the firmware tested (01.08.009) never reports the door, not even when it is opened, nor the light. There is no steam extraction or cleaning gauge either.
 - The integration reports a humidity setting of 0 % or less as unknown. The card then shows no humidity, even if the oven is drawing humid air out.
 
-This was written from the integration's code (1.0.7b4) and its users' reports, and tested against simulated entities. On a real oven, standby, a whole intensive cleaning and the shutdown have been followed so far, by their values; no cooking yet.
+This was written from the integration's code (1.0.7b4) and its users' reports, and tested against simulated entities. On a real oven, standby, a whole intensive cleaning, two reheatings, a drying and the shutdown have been followed so far, by their values.
 
 **Without a connected oven**, or with `local: true`. The card helps choose the settings to copy onto the oven, and runs a countdown, kept by the browser. It commands nothing, does not notify, and shows no measure, door or light, since it knows nothing of them.
 
@@ -136,7 +137,7 @@ Not covered: the steps of the automatic programmes, the Eco mode and the multi-d
 npm ci
 npm test
 npm run watch
-python3 -m http.server 8765   # then http://localhost:8765/dev/index.html (#dark, #en, and #local, #demo, #connected, #automatic, #manual, #cleaning, #cleaned, #shutdown, #off)
+python3 -m http.server 8765   # then http://localhost:8765/dev/index.html (#dark, #en, and #local, #demo, #connected, #automatic, #manual, #cleaning, #early, #drying, #cleaned, #shutdown, #off)
 ```
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): release-please derives the version, the changelog and the release from them.

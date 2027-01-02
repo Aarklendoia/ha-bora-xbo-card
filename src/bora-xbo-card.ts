@@ -245,7 +245,8 @@ export class BoraXboCard extends LitElement {
     if (oven.phase === "error" && oven.error) return t("error_hint", { code: oven.error });
     if (local && oven.phase === "cooking" && oven.targetCore !== undefined) return t("core_local", { core: oven.targetCore });
     if (oven.cleaned) return t("cleaned_hint");
-    if (oven.estimatedEnd !== undefined) return t("estimate_hint");
+    if (oven.maybeDrying) return t("maybe_drying_hint");
+    if (oven.estimatedEnd !== undefined) return t(oven.phase === "drying" ? "drying_estimate_hint" : "estimate_hint");
     if (["waiting", "cooldown", "extracting", "door_open", "shutdown", "released"].includes(oven.phase)) return t(`${oven.phase}_hint` as LocalizeKey);
     return local ? t("local") : undefined;
   }
@@ -253,7 +254,7 @@ export class BoraXboCard extends LitElement {
   /** The programme's own name, or its kind for the generic names the oven gives in English. */
   private _program({ phase, program, programKind }: Oven): string | undefined {
     const t = this._t;
-    if (phase === "cleaning" && program && /^maintenance program$/i.test(program)) return undefined;
+    if (["cleaning", "drying"].includes(phase) && program && /^maintenance program$/i.test(program)) return undefined;
     if (program && /^classic program$/i.test(program)) return t("classic");
     if (program && !/^(automatic|manual|special) program$/i.test(program)) return program;
     const kinds = ["manual_cooking", "automatic_cooking", "special_program"];
@@ -295,14 +296,14 @@ export class BoraXboCard extends LitElement {
       .some((value) => value !== undefined);
     const total = (oven.duration ?? 0) * 60;
     const estimate = oven.estimatedEnd;
-    const progress = estimate !== undefined ? 1 - (estimate - this._now) / (this._cleaningMinutes * 60_000)
+    const progress = estimate !== undefined ? (oven.elapsed ?? 0) / ((oven.elapsed ?? 0) + (estimate - this._now) / 1000)
       : oven.progress !== undefined ? oven.progress / 100 : byCore
       ? oven.core !== undefined ? oven.core / oven.targetCore! : undefined
       : oven.remaining !== undefined && total ? 1 - oven.remaining / total : undefined;
     return html`<div class="front">
       <div class="screen">
         <div class="phase" aria-live="polite">
-          <strong>${t(oven.cleaned ? "cleaned" : oven.phase)}</strong>${demo ? html`<span>${t("demo")}</span>` : this._program(oven) ? html`<span>${this._program(oven)}</span>` : nothing}
+          <strong>${t(oven.cleaned ? "cleaned" : oven.maybeDrying ? "maybe_drying" : oven.phase)}</strong>${demo ? html`<span>${t("demo")}</span>` : this._program(oven) ? html`<span>${this._program(oven)}</span>` : nothing}
         </div>
         ${known ? html`<div class="values">
           <div class="value">
@@ -316,7 +317,7 @@ export class BoraXboCard extends LitElement {
             <small>${humidity !== undefined ? measured(oven.humidity, "%", true) : oven.humidity !== undefined ? t("now") : nothing}</small>
           </div>
           <div class="value">
-            <span class="label">${t(byCore ? "core_short" : estimate !== undefined ? "estimated_end" : since !== undefined ? "elapsed" : oven.remaining !== undefined ? "remaining" : "duration")}</span>
+            <span class="label">${t(byCore ? "core_short" : estimate !== undefined ? (oven.phase === "drying" ? "estimated_end" : "intensive_end") : since !== undefined ? "elapsed" : oven.remaining !== undefined ? "remaining" : "duration")}</span>
             <b>${byCore ? `${oven.targetCore} °C` : estimate !== undefined ? this._time(estimate) : clock(since ?? oven.remaining ?? (oven.duration === undefined ? undefined : total))}</b>
             <small>${byCore ? measured(oven.core, "°C") : nothing}</small>
           </div>
@@ -338,8 +339,8 @@ export class BoraXboCard extends LitElement {
     const running = RUNNING.includes(oven.phase);
     // A cooking goes on behind an open door: it must still be possible to stop it.
     const stoppable = running || ["waiting", "extracting", "door_open", "paused"].includes(oven.phase) ||
-      // Only there to be stopped: a cleaning is the oven's own business otherwise.
-      (this._kind === "bora_one" && oven.phase === "cleaning");
+      // Only there to be stopped: a cleaning or a drying is the oven's own business otherwise.
+      (this._kind === "bora_one" && ["cleaning", "drying"].includes(oven.phase));
     const local = this._kind === "local";
     const offline = oven.phase === "unavailable";
     const button = (action: Action, label: LocalizeKey, primary = false, disabled = false) =>

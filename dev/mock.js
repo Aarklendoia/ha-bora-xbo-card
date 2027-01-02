@@ -1,4 +1,4 @@
-// The card in its ways of working. #dark, #en, #local, #demo, #connected, #automatic, #manual, #cleaning, #cleaned, #shutdown, #door, #film, #missing, #off for one alone.
+// The card in its ways of working. #dark, #en, #local, #demo, #connected, #automatic, #manual, #cleaning, #early, #drying, #cleaned, #shutdown, #door, #film, #missing, #off for one alone.
 import "../dist/bora-xbo-card.js";
 customElements.define("ha-card", class extends HTMLElement {
   connectedCallback() {
@@ -57,6 +57,8 @@ oven("cleaning", {
   status: "cooking", oven_program: "cleaning", oven_program_name: "Maintenance program", oven_temperature: 65, core_temperature: 65,
   program_progress: 0, stop_program: "unknown",
 });
+oven("early", { status: "cooking", oven_program: "cleaning", oven_program_name: "Maintenance program", oven_temperature: 107, since: -2, stop_program: "unknown" });
+oven("drying", { status: "cooking", oven_program: "cleaning", oven_program_name: "Maintenance program", oven_temperature: 136, since: -7, stop_program: "unknown" });
 oven("door", {
   status: "cooking", oven_program: "manual_cooking", oven_program_name: "Classic program", oven_temperature: 120, oven_target_temperature: 180,
   oven_target_humidity: 60, step_end: end(12), door: "on", stop_program: "unknown",
@@ -91,6 +93,8 @@ const configs = {
   automatic: { device: "automatic" },
   manual: { device: "manual" },
   cleaning: { device: "cleaning" },
+  early: { device: "early" },
+  drying: { device: "drying" },
   cleaned: { device: "cleaned" },
   shutdown: { device: "shutdown" },
   film: { device: "cleaning", videos: { cleaning: "./film.webm" } },
