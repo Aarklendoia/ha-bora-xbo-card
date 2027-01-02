@@ -26,6 +26,8 @@ const LABELS: Record<string, LocalizeKey> = {
   local: "config_local",
   device: "config_device",
   cleaning_duration: "config_cleaning",
+  power: "config_power",
+  energy: "config_energy",
   show_presets: "config_presets",
   show_converter: "config_converter",
   entities: "config_entities",
@@ -47,6 +49,7 @@ export class BoraXboCardEditor extends LitElement {
       { name: "name", selector: { text: {} } },
       { name: "device", selector: { device: { integration: PLATFORM } } },
       { name: "cleaning_duration", selector: { number: { min: 0, max: 600, mode: "box", unit_of_measurement: "min" } } },
+      ...["power", "energy"].map((name) => ({ name, selector: { entity: { filter: { domain: "sensor", device_class: name } } } })),
       ...Object.keys(FLAGS).map((name) => ({ name, selector: { boolean: {} } })),
       {
         name: "entities",
@@ -76,7 +79,7 @@ export class BoraXboCardEditor extends LitElement {
     // Only what differs from the defaults is written to the card's YAML.
     for (const [key, value] of Object.entries(FLAGS)) if (config[key] === value) delete config[key];
     if (config.cleaning_duration === CLEANING_MINUTES) delete config.cleaning_duration;
-    for (const key of ["name", "device"]) if (!config[key]) delete config[key];
+    for (const key of ["name", "device", "power", "energy"]) if (!config[key]) delete config[key];
     const entities = Object.fromEntries(Object.entries(config.entities ?? {}).filter(([, id]) => id));
     if (Object.keys(entities).length) config.entities = entities;
     else delete config.entities;

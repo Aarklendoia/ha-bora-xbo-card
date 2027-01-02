@@ -4,6 +4,7 @@ import { mdiLightbulbOnOutline, mdiLightbulbOutline, mdiMinus, mdiPlus } from "@
 import { MODES, PRESETS, clamp, climateOf, fromConventional, modeOf, type Mode, type Preset } from "./climate";
 import { BoraOneSource, findOven, type BoraOneEntities } from "./bora-one-source";
 import { CLEANING_MINUTES, recorded, type Recorded } from "./cleaning";
+import { isClosed, kwhOf, lastRun, readings, usedBy, wattsOf, type Reading, type Run } from "./energy";
 import { cavity } from "./cavity";
 import { videoOf } from "./scene";
 import { EntitySource } from "./entity-source";
@@ -38,6 +39,9 @@ export class BoraXboCard extends LitElement {
   /** What the recorder kept of the oven, to time a cleaning. */
   @state() private _recorded?: Recorded;
   private _recordedFor = "";
+  /** The energy meter since the start of a programme. */
+  @state() private _readings?: { start: number; rows: Reading[] };
+  private _readingsFor = "";
   private _own: LocalSource = new LocalSource();
   private _boraOne?: BoraOneEntities;
   private _timer?: number;
@@ -87,7 +91,7 @@ export class BoraXboCard extends LitElement {
     const old = changed.get("hass") as HomeAssistant | undefined;
     if (!old || !this.hass || old.language !== this.hass.language) return true;
     if (old.entities !== this.hass.entities) return true;
-    return [...Object.values(this._config?.entities ?? {}), ...Object.values(this._boraOne ?? {})].some(
+    return [this._config?.power ?? "", this._config?.energy ?? "", ...Object.values(this._config?.entities ?? {}), ...Object.values(this._boraOne ?? {})].some(
       (id) => old.states[id] !== this.hass!.states[id],
     );
   }
@@ -97,6 +101,7 @@ export class BoraXboCard extends LitElement {
     if (this.hass && (changed.has("_config") || !old || old.entities !== this.hass.entities))
       this._boraOne = findOven(this.hass, this._config?.device);
     this._recall();
+    this._readMeter();
     // A question about a cooking that has ended must not wait for the next one.
     if (this._askStop && this.hass && this._config && ["idle", "done", "off", "shutdown", "released", "unavailable"].includes(this._source.read(Date.now()).phase))
       this._askStop = false;
@@ -114,6 +119,28 @@ export class BoraXboCard extends LitElement {
     this._recorded = undefined;
     void recorded(this.hass!, program.entity_id, status.entity_id).then((rows) => {
       if (asked === this._recordedFor) this._recorded = rows;
+    });
+  }
+
+  private get _lastRun(): Run | undefined {
+    const program = this.hass?.states[this._boraOne?.oven_program ?? ""];
+    if (!program || !this._recorded || !this._config || this._kind !== "bora_one") return undefined;
+    // The recorder lags by a few seconds: the present state comes last.
+    return lastRun([...this._recorded.program, [program.state, Date.parse(program.last_changed)]]);
+  }
+
+  /** Asks for the meter's readings at each programme's start and end, and until its last minute is counted. */
+  private _readMeter(): void {
+    const meter = this.hass?.states[this._config?.energy ?? ""];
+    const run = meter && this._lastRun;
+    if (!run || kwhOf(meter) === undefined) return;
+    const known = this._readings?.start === run.start ? this._readings.rows : [];
+    const open = run.end !== undefined && !isClosed(known, run);
+    const asked = [meter.entity_id, run.start, run.end, open ? meter.last_changed : ""].join();
+    if (asked === this._readingsFor || (run.end !== undefined && !open)) return;
+    this._readingsFor = asked;
+    void readings(this.hass!, meter, run.start).then((rows) => {
+      if (asked === this._readingsFor) this._readings = { start: run.start, rows };
     });
   }
 
@@ -235,7 +262,7 @@ export class BoraXboCard extends LitElement {
       ${this._renderClimate(oven, source)} ${this._renderEnding(oven, source)}
       ${this._config.show_presets !== false && source.can("set_temperature") ? this._renderPresets() : nothing}
       ${this._config.show_converter !== false ? this._renderConverter(source.can("set_temperature")) : nothing}
-      ${this._renderCare(oven)}
+      ${this._renderConsumption()} ${this._renderCare(oven)}
     </ha-card>`;
   }
 
@@ -486,6 +513,27 @@ export class BoraXboCard extends LitElement {
           ? html`<button @click=${() => this._set("set_temperature", value)}>${t("apply", { value })}</button>`
           : html`<span>${t("on_xbo", { value })}</span>`}
       </div>
+    </section>`;
+  }
+
+  private _renderConsumption(): TemplateResult | typeof nothing {
+    const t = this._t;
+    const { power, energy } = this._config!;
+    if (this._kind === "demo") return nothing;
+    const watts = wattsOf(this.hass!.states[power ?? ""]);
+    const meter = this.hass!.states[energy ?? ""];
+    const kwh = kwhOf(meter);
+    const run = kwh === undefined ? undefined : this._lastRun;
+    const rows = run && this._readings?.start === run.start ? this._readings.rows : [];
+    const used = run && rows.length ? usedBy(run, [...rows, [kwh!, Date.parse(meter.last_changed)]]) : undefined;
+    if (watts === undefined && used === undefined) return nothing;
+    const number = (value: number, digits: number) =>
+      value.toLocaleString(this.hass?.locale?.language ?? this.hass?.language, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return html`<section>
+      <div class="line"><h3>${t("consumption")}</h3>
+        ${watts === undefined ? nothing : html`<output>${watts < 999.5 ? `${number(watts, 0)} W` : `${number(watts / 1000, 1)} kW`}</output>`}</div>
+      ${used === undefined ? nothing
+        : html`<div class="hint">${run!.end === undefined ? t("used_now") : t("used_last", { time: this._time(run!.end) })} ${number(used, 2)} kWh</div>`}
     </section>`;
   }
 

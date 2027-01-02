@@ -84,8 +84,22 @@ Entities for `start` and `open_door` act on a real oven: check what yours do bef
 | `phases`         |             | Maps the states of `entities.phase` to the card's phases |
 | `videos`         |             | Your own videos in place of the drawing; see below     |
 | `cleaning_duration` | `243`    | Minutes an intensive cleaning takes, to estimate its end; `0` for no estimate |
+| `power`          |             | Sensor of the oven's power, from your own meter (a smart plug, a clamp...) |
+| `energy`         |             | Sensor of the energy it has used, a meter that only goes up; see below |
 | `show_presets`   | `true`      | Show the manual's reference settings                   |
 | `show_converter` | `true`      | Show the conversion from a conventional oven           |
+
+### Consumption
+
+The oven does not tell what it uses. With a meter on its line, the card shows its power, and what the programme under way, or the last one of the past 12 hours, has used:
+
+```yaml
+type: custom:bora-xbo-card
+power: sensor.oven_power
+energy: sensor.oven_energy
+```
+
+The energy of a programme needs the BORA One integration, which tells when it starts and ends, and Home Assistant's recorder. It is as precise as the meter: one that reports every minute may count up to a minute too much at either end.
 
 ### Your own videos
 
