@@ -67,12 +67,19 @@ oven("door", {
 const recorder = {
   "sensor.cleaning_oven_program": [["cleaning", -137]],
   "sensor.cleaned_oven_program": [["cleaning", -260]],
+  "sensor.manual_oven_program": [["manual_cooking", -17]],
+  "sensor.cleaned_meter": [["40.1", -260], ["42.3", -16]],
+  "sensor.manual_meter": [["40.43", -17], ["40.9", -5]],
 };
 oven("cleaned", { status: "standby", oven_temperature: 88, since: -16 });
 oven("shutdown", {
   status: "standby", oven_program_name: "Shutdown program", oven_cooking_step: "Shutdown", oven_temperature: 83, oven_humidity: 50, step_end: end(14),
 });
 oven("off", { status: "off", stop_program: "unavailable" });
+
+// A meter on the oven's line.
+for (const [id, state, unit_of_measurement] of [["manual_power", 3407.6, "W"], ["manual_meter", 41.05, "kWh"], ["cleaned_power", -1.1, "W"], ["cleaned_meter", 42.31, "kWh"]])
+  states[`sensor.${id}`] = { entity_id: `sensor.${id}`, state: String(state), attributes: { unit_of_measurement }, last_changed: end(-1) };
 
 const cards = [];
 const hass = () => ({
@@ -91,11 +98,11 @@ const configs = {
   demo: { demo: true },
   connected: { name: "X BO (entités)", entities, phases: { Aspiration: "extracting" } },
   automatic: { device: "automatic" },
-  manual: { device: "manual" },
+  manual: { device: "manual", power: "sensor.manual_power", energy: "sensor.manual_meter" },
   cleaning: { device: "cleaning" },
   early: { device: "early" },
   drying: { device: "drying" },
-  cleaned: { device: "cleaned" },
+  cleaned: { device: "cleaned", power: "sensor.cleaned_power", energy: "sensor.cleaned_meter" },
   shutdown: { device: "shutdown" },
   film: { device: "cleaning", videos: { cleaning: "./film.webm" } },
   missing: { device: "cleaning", videos: { cleaning: "./missing.webm" } },

@@ -57,6 +57,10 @@ export interface BoraXboCardConfig {
   videos?: Partial<Record<Phase | Climate, string>>;
   /** Minutes an intensive cleaning is expected to take; 0 for no estimate. */
   cleaning_duration?: number;
+  /** Sensor of the oven's power, from a meter of the user's own. */
+  power?: string;
+  /** Sensor of the energy it has used: a meter that only goes up. */
+  energy?: string;
   show_presets?: boolean;
   show_converter?: boolean;
 }

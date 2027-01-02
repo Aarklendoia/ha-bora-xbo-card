@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
 
 const bundle = buildSync({
-  stdin: { contents: 'export * from "./src/climate"; export * from "./src/cleaning"; export * from "./src/scene"; export * from "./src/bora-one-source"; export * from "./src/entity-source"; export * from "./src/local-source";', resolveDir: "." },
+  stdin: { contents: 'export * from "./src/climate"; export * from "./src/cleaning"; export * from "./src/energy"; export * from "./src/scene"; export * from "./src/bora-one-source"; export * from "./src/entity-source"; export * from "./src/local-source";', resolveDir: "." },
   bundle: true, format: "esm", write: false,
 }).outputFiles[0].text;
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-const { modeOf, climateOf, MODES, fromConventional, EntitySource, LocalSource, DemoSource, findOven, BoraOneSource, sceneOf, glowOf, videoOf, lastCleaning, recorded } = await import(
+const { modeOf, climateOf, MODES, fromConventional, EntitySource, LocalSource, DemoSource, findOven, BoraOneSource, sceneOf, glowOf, videoOf, lastCleaning, recorded, wattsOf, kwhOf, lastRun, usedBy, isClosed, readings } = await import(
   "data:text/javascript;base64," + Buffer.from(bundle).toString("base64")
 );
 
@@ -318,4 +318,31 @@ test("the user's videos go by climate, then by phase, and are optional", () => {
   );
   assert.equal(videoOf({ phase: "cleaning" }, undefined), undefined);
   assert.equal(videoOf({ phase: "cooking" }, { hot_air: "air" }), "air");
+});
+
+test("what a programme used, from a meter read every minute", () => {
+  // The oven and its meter on 2027-01-02: two reheatings, then a drying.
+  const program = [["none", at("10:30:00")], ["special_program", at("12:05:44")], ["none", at("12:15:39")], ["special_program", at("12:16:32")], ["none", at("12:26:37")]];
+  const dry = lastRun(program.slice(0, 3));
+  assert.deepEqual(dry, { start: at("12:05:44"), end: at("12:15:39") });
+  assert.deepEqual(lastRun(program.slice(0, 2)), { start: at("12:05:44") });
+  assert.deepEqual(lastRun(program), { start: at("12:16:32"), end: at("12:26:37") });
+  assert.equal(lastRun([["none", 0]]), undefined);
+  // Home Assistant restarted during a programme.
+  assert.deepEqual(lastRun([["cleaning", 10], ["unavailable", 20], [null, 21], ["cleaning", 30]]), { start: 10 });
+  const meter = [[40.43036, at("12:05:44")], [40.45264, at("12:06:00")], [40.66517, at("12:15:01")], [40.66751, at("12:16:01")], [40.68914, at("12:17:01")]];
+  assert.equal(usedBy(dry, meter).toFixed(3), "0.237");
+  assert.equal(isClosed(meter.slice(0, 3), dry), false);
+  assert.equal(isClosed(meter, dry), true);
+  assert.equal(usedBy(dry, []), undefined);
+  assert.equal(usedBy({ start: 0 }, [[5, 0], [5.5, 1], [0.2, 2]]).toFixed(2), "0.70");
+});
+
+test("meters are read in their unit, and a silent one says nothing", async () => {
+  const sensor = (state, unit_of_measurement) => ({ entity_id: "sensor.m", state, attributes: { unit_of_measurement } });
+  assert.deepEqual([wattsOf(sensor("-1.3", "W")), wattsOf(sensor("3.4", "kW")), wattsOf(sensor("unavailable", "W")), wattsOf(sensor("5", "A")), wattsOf(undefined)], [0, 3400, undefined, undefined, undefined]);
+  assert.deepEqual([kwhOf(sensor("1500", "Wh")), kwhOf(sensor("", "kWh"))], [1.5, undefined]);
+  const callWS = async () => ({ "sensor.m": [{ s: "1000", lu: 1 }, { s: "unavailable", lu: 2 }, { s: "2000", lu: 3 }] });
+  assert.deepEqual(await readings({ callWS }, sensor("2000", "Wh"), 0), [[1, 1000], [2, 3000]]);
+  assert.deepEqual(await readings({ callWS: async () => { throw new Error(); } }, sensor("1", "kWh"), 0), []);
 });
