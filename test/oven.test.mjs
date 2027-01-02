@@ -222,6 +222,43 @@ test("a cleaning is timed from its real start, even after a restart", () => {
   assert.equal(running("15:08:24", { history: alone }).elapsed, 600);
 });
 
+test("a drying, announced as a cleaning, is told by its temperature", () => {
+  // The oven on 2027-01-02: a reheating, then a drying from 12:28:04 to 12:40:03.
+  const next = (time) => at(time) + 24 * 3_600_000;
+  const program = [["special_program", next("12:16:32")], ["none", next("12:26:37")], ["cleaning", next("12:28:04")]];
+  const status = [["cooking", next("12:16:32")], ["standby", next("12:26:37")], ["cooking", next("12:28:04")]];
+  const read = (time, oven_temperature, [kind, state, since] = ["cleaning", "cooking", "12:28:04"], minutes) => {
+    const { hass } = boraOne({ status: state, oven_program: kind, oven_program_name: kind === "cleaning" ? "Maintenance program" : "—", oven_temperature });
+    for (const key of ["oven_program", "status"]) hass.states[`sensor.oven_${key}_renamed`].last_changed = new Date(next(since)).toISOString();
+    return new BoraOneSource(hass, findOven(hass), { program, status }, minutes).read(next(time));
+  };
+  const seen = (...args) => { const { phase, maybeDrying, estimatedEnd } = read(...args); return [phase, maybeDrying, estimatedEnd]; };
+  assert.deepEqual(seen("12:28:25", "107"), ["cleaning", true, undefined]);
+  assert.deepEqual(seen("12:33:13", "137"), ["drying", false, next("12:40:04")]);
+  assert.deepEqual(seen("12:39:44", "136"), ["drying", false, next("12:40:04")]);
+  assert.deepEqual(seen("12:33:13", "137", undefined, 0), ["drying", false, undefined]);
+  assert.deepEqual(seen("12:33:13", "unknown"), ["cleaning", true, undefined]);
+  // Too long for a drying, even hot.
+  assert.deepEqual(seen("12:43:04", "136"), ["cleaning", false, next("16:31:04")]);
+  const over = read("12:40:10", "135", ["none", "standby", "12:40:03"]);
+  assert.deepEqual([over.phase, over.cleaned], ["idle", undefined]);
+});
+
+test("an intensive cleaning started in a hot oven is not taken for a drying", () => {
+  const seen = (time, oven_temperature) => {
+    const { phase, maybeDrying, estimatedEnd } = cleaned(time, ["cleaning", "13:22:20"], ["cooking", "13:22:20"], { oven_temperature });
+    return [phase, maybeDrying, estimatedEnd];
+  };
+  assert.deepEqual(seen("13:22:26", "130"), ["cleaning", true, undefined]);
+  assert.deepEqual(seen("13:27:21", "47"), ["cleaning", false, at("17:25:20")]);
+  assert.deepEqual(seen("13:31:03", "32"), ["cleaning", false, at("17:25:20")]);
+});
+
+test("no water is drawn before the cleaning is sure", () => {
+  assert.equal(sceneOf({ phase: "cleaning", maybeDrying: true }), undefined);
+  assert.equal(videoOf({ phase: "cleaning", maybeDrying: true }, { cleaning: "clean" }), undefined);
+});
+
 test("a cleaning that went to its end says so, until the oven is switched off", () => {
   const phase = (...args) => { const oven = cleaned(...args); return [oven.phase, oven.cleaned]; };
   const ended = ["none", "17:25:47"];

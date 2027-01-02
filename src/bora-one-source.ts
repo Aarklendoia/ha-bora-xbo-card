@@ -1,4 +1,4 @@
-import { CLEANING_MINUTES, isComplete, lastCleaning, type Cleaning, type Recorded } from "./cleaning";
+import { CLEANING_MINUTES, DRYING_MINUTES, isComplete, isDrying, lastCleaning, type Cleaning, type Recorded } from "./cleaning";
 import { CORE } from "./climate";
 import type { Action, HassEntity, HomeAssistant, Oven, Phase, Range, Source } from "./types";
 
@@ -117,9 +117,15 @@ export class BoraOneSource implements Source {
     if (!active) return oven;
     if (phase === "cleaning") {
       const start = this._cleaning()?.start;
-      const end = start === undefined ? 0 : start + this._cleaningMinutes * 60_000;
-      // Past its time, the estimate was wrong: the time running says more.
-      if (start !== undefined) Object.assign(oven, { elapsed: Math.max(0, (now - start) / 1000), estimatedEnd: end > now ? end : undefined });
+      if (start !== undefined) {
+        oven.elapsed = Math.max(0, (now - start) / 1000);
+        const drying = isDrying(oven.elapsed, oven.temperature);
+        if (drying) oven.phase = "drying";
+        oven.maybeDrying = drying === undefined;
+        const end = start + (drying ? DRYING_MINUTES : this._cleaningMinutes) * 60_000;
+        // Past its time, the estimate was wrong: the time running says more.
+        oven.estimatedEnd = end > now && !oven.maybeDrying && this._cleaningMinutes > 0 ? end : undefined;
+      }
     }
     const targetCore = this._number("target_core_temperature");
     return {

@@ -97,8 +97,10 @@ export interface Oven {
   remaining?: number;
   /** Seconds since the programme was seen starting, for an oven that does not tell the time left. */
   elapsed?: number;
-  /** When the cleaning under way should end, in milliseconds: an estimate, the oven does not tell. */
+  /** When the cleaning (if intensive) or the drying under way should end, in milliseconds: an estimate, the oven does not tell. */
   estimatedEnd?: number;
+  /** Too early to tell this cleaning from a drying. */
+  maybeDrying?: boolean;
   /** The oven is at rest after a cleaning that went to its end. */
   cleaned?: boolean;
   core?: number;
